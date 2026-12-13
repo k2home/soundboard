@@ -33,7 +33,12 @@ Auf Bazzite ist `python3` normalerweise vorinstalliert. Falls nicht:
 
 - Audiodateien (`.mp3`, `.wav`, `.ogg`, …) in den Ordner `sounds/` legen.
   Der Dateiname (ohne Endung) ist der Sound-Name. Das Repo startet mit
-  ein paar Beispielen (`beep`, `airhorn`, `boom`, `baah`, `cricket`).
+  Beispielen: `beep`, `airhorn`, `boom`, `baah`, `cricket` (synthetisch)
+  sowie beliebten Meme-Sounds (`vine-boom`, `bruh`, `ohnoohnoohnonono`,
+  `sad-violin`, `anime-wow`, `emotional-damage`, `amongus`, `oof`,
+  `fbi-open-up`, `bonk`).
+- Die Meme-Sounds stammen aus dem Online-Soundboard
+  [3kh0/soundboard](https://github.com/3kh0/soundboard) (Apache-2.0-Lizenz).
 - Hotkeys, Ziel-Device und Grid-Breite in `config.toml`:
 
 ```toml
