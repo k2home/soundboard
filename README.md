@@ -7,9 +7,13 @@ Minimalistisches Soundboard für Linux (PulseAudio/PipeWire) mit Hotkeys und wä
 - Minimalistische dunkel gehaltene Oberfläche (Qt/PySide6)
 - **Kachel-Grid**: Sounds als Kacheln im Raster; die Breite (1–10 Spalten)
   stellt ein **Schieberegler** ein, die Wahl wird in `config.toml` gesichert
-- **Hotkeys** im App-Fenster (z. B. `F1` → Vine-Boom) – direkt per Button
-  unter jeder Sound-Kachel belegbar (Klick → Taste drücken)
-- **Neu laden**: `⟳`-Symbol oben rechts liest den `sounds/`-Ordner neu ein
+- **Stop**-Button oben rechts beendet alle laufenden Wiedergaben sofort
+- **Rechtsklick** auf eine Sound-Kachel kopiert den Terminal-Command
+  (`…/soundboard play <name>`) in die Zwischenablage – ideal für
+  KDE-Custom-Shortcuts
+- **Hotkeys** per `config.toml` belegbar (z. B. `F1` → Vine-Boom); sie
+  wirken im fokussierten Fenster
+- **Neu laden**-Button oben rechts liest den `sounds/`-Ordner neu ein
   (z. B. nach dem Addieren neuer Sound-Dateien)
 - **Globale Hotkeys** über KDE-Shortcuts (Wayland-tauglich, siehe unten)
 - **Ziel-Device wählbar** – Dropdown in der GUI listet alle Audio-Sinks (`pactl`), die Auswahl wird in `config.toml` gespeichert
@@ -32,12 +36,14 @@ Auf Bazzite ist `python3` normalerweise vorinstalliert. Falls nicht:
 ## Sounds & Konfiguration
 
 - Audiodateien (`.mp3`, `.wav`, `.ogg`, …) in den Ordner `sounds/` legen.
-  Der Dateiname (ohne Endung) ist der Sound-Name. Das Repo startet mit
-  beliebten Meme-Sounds (`vine-boom`, `bruh`, `ohnoohnoohnonono`,
-  `sad-violin`, `anime-wow`, `emotional-damage`, `amongus`, `oof`,
-  `fbi-open-up`, `bonk`).
-- Die Meme-Sounds stammen aus dem Online-Soundboard
-  [3kh0/soundboard](https://github.com/3kh0/soundboard) (Apache-2.0-Lizenz).
+  Der Dateiname (ohne Endung) ist der Sound-Name.
+- `sounds/` und `config.toml` sind per `.gitignore` **lokal** – das Repo
+  enthält keine Sounds. Eigene Dateien und die Device-/Hotkey-Wahl
+  bleiben bei Updates erhalten (siehe `update.sh`).
+- Beliebte Meme-Sounds (z. B. `vine-boom`, `bruh`, `sad-violin`) stammen
+  aus dem Online-Soundboard
+  [3kh0/soundboard](https://github.com/3kh0/soundboard) (Apache-2.0-Lizenz)
+  – die `.mp3`-Dateien einfach nach `sounds/` kopieren.
 - Hotkeys, Ziel-Device und Grid-Breite in `config.toml`:
 
 ```toml
@@ -74,20 +80,19 @@ erfolgreichen Update automatisch neu.
 ### Im App-Fenster
 Sounds erscheinen als **Kacheln im Grid** und spielen per Klick. Der
 **„Spalten"-Schieberegler** (1–10) stellt die Grid-Breite ein; die Wahl
-wird in `config.toml` gesichert. Unter jeder Kachel gibt es den
-**Hotkey-Button**: Klick startet den Belegungs-Modus („Taste drücken …"),
-dann die Wunsch-Taste(n) drücken (z. B. `F5` oder `Ctrl+Shift+B`).
-`Esc` (oder ein erneuter Klick) bricht ab; die Belegung wird in
-`config.toml` gespeichert und sofort aktiv. Das `⟳`-Symbol oben rechts
-lädt neue/ geänderte Sound-Dateien aus `sounds/` neu ein.
-Hotkeys aus `config.toml` wirken, solange das Soundboard-Fenster fokussiert
-ist. Das Ziel-Device per Dropdown wählen; der **Lautstärke-Schieberegler**
-darunter zeigt die aktuelle Lautstärke des Devices an und ändert sie sofort
+wird in `config.toml` gesichert. **Rechtsklick** auf eine Kachel kopiert
+den Terminal-Command für den Sound in die Zwischenablage (z. B. um ihn
+als KDE-Custom-Shortcut zu hinterlegen). Der **„Stop"-Button** oben rechts
+beendet alle laufenden Wiedergaben sofort; der **„Neu laden"-Button**
+liest neue/ geänderte Sound-Dateien aus `sounds/` neu ein. Hotkeys aus
+`config.toml` wirken, solange das Soundboard-Fenster fokussiert ist. Das
+Ziel-Device per Dropdown wählen; der **Lautstärke-Schieberegler** darunter
+zeigt die aktuelle Lautstärke des Devices an und ändert sie sofort
 (`pactl`). Beim Device-Wechsel zeigt der Regler die Lautstärke des neuen
 Devices an.
 
 ### Globale Hotkeys (KDE Plasma / Wayland)
-Under Wayland kann eine App keine Tasten außerhalb ihres Fensters abfangen.
+Unter Wayland kann eine App keine Tasten außerhalb ihres Fensters abfangen.
 Der saubere Weg unter KDE: **Custom Shortcuts** starten die App im CLI-Modus.
 
 1. `System Settings → Custom Shortcuts → New → Edit`
