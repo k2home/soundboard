@@ -6,7 +6,9 @@ Minimalistisches Soundboard für Linux (PulseAudio/PipeWire) mit Hotkeys und wä
 
 - Minimalistische dunkel gehaltene Oberfläche (Qt/PySide6)
 - **Kachel-Grid**: Sounds als Kacheln im Raster; die Breite (1–10 Spalten)
-  stellt ein **Schieberegler** ein, die Wahl wird in `config.toml` gesichert
+  stellt ein **Schieberegler** ein, die Wahl wird in `config.toml` gesichert.
+  Das Fenster wächst nicht automatisch mit der Sound-Zahl – bei vielen Sounds
+  scrollt das Grid in der Scrollarea
 - **Stop**-Button oben rechts beendet alle laufenden Wiedergaben sofort
 - **Rechtsklick** auf eine Sound-Kachel kopiert den Terminal-Command
   (`…/soundboard play <name>`) in die Zwischenablage – ideal für
@@ -81,7 +83,8 @@ erfolgreichen Update automatisch neu.
 ### Im App-Fenster
 Sounds erscheinen als **Kacheln im Grid** und spielen per Klick. Der
 **„Spalten"-Schieberegler** (1–10) stellt die Grid-Breite ein; die Wahl
-wird in `config.toml` gesichert. **Rechtsklick** auf eine Kachel kopiert
+wird in `config.toml` gesichert. Das Fenster bleibt in fester Größe; bei vielen
+Sounds scrollt das Grid in der Scrollarea. **Rechtsklick** auf eine Kachel kopiert
 den Terminal-Command für den Sound in die Zwischenablage (z. B. um ihn
 als KDE-Custom-Shortcut zu hinterlegen). Der **„Stop"-Button** oben rechts
 beendet alle laufenden Wiedergaben sofort; der **„Neu laden"-Button**

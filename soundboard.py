@@ -31,6 +31,7 @@ try:
     from PySide6.QtWidgets import (
         QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
         QGridLayout, QComboBox, QPushButton, QLabel, QSlider, QSizePolicy,
+        QScrollArea,
     )
     HAVE_QT = True
 except ImportError:
@@ -365,11 +366,15 @@ def cli() -> None:
     width_row.addWidget(slider_value)
     layout.addLayout(width_row)
 
-    # Sound-Kacheln im Grid
+    # Sound-Kacheln im Grid – als Scrollarea, damit das Fenster nicht
+    # mit der Sound-Anzahl wächst; überflüssiges scrollt.
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)  # Grid füllt die Breite; bei Höhen-Überlauf kommt die Scrollbar
     sound_box = QWidget()
     grid = QGridLayout(sound_box)
     grid.setSpacing(6)
-    layout.addWidget(sound_box)
+    scroll.setWidget(sound_box)
+    layout.addWidget(scroll, 1)  # stretch: füllt den verfügbaren Raum
 
     shortcuts: dict[str, QShortcut] = {}  # Sound -> registrierter QShortcut
 
@@ -410,9 +415,7 @@ def cli() -> None:
     reload_btn.clicked.connect(lambda: rebuild_sounds(slider.value()))
     stop_btn.clicked.connect(stop_gui)
     rebuild_sounds(slider.value())
-    sounds = [f.stem for f in list_sound_files()]
 
-    layout.addStretch(1)
     layout.addWidget(QLabel("Ziel-Device"))
     layout.addWidget(combo)
 
@@ -490,8 +493,9 @@ def cli() -> None:
         shortcuts[name] = sc
 
     win.setCentralWidget(central)
-    rows = -(-len(sounds) // slider.value())
-    win.resize(460, max(320, 90 + rows * 110 + 120))
+    # Feste Größe – die Sounds scrollen in der Scrollarea, das Fenster
+    # wächst nicht mehr automatisch mit der Sound-Anzahl.
+    win.resize(460, 520)
     win.show()
     sys.exit(app.exec())
 
