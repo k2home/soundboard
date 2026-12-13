@@ -39,6 +39,23 @@ device = "alsa_output.pci-0000_00_01.0.analog-surround-40"
 Verfügbare Devices anzeigen: `./soundboard devices`
 Verfügbare Sounds: `./soundboard list`
 
+## Update
+
+Neuste Version aus dem GitHub-Main holen:
+
+```bash
+./update.sh
+```
+
+Das Skript macht `git pull --ff-only origin main`, aktualisiert die
+Abhängigkeiten aus `requirements.txt` (falls vorhanden) und meldet, ob ein
+Neustart nötig ist. Lokale, uncommittete Änderungen blockieren den Pull
+absichtlich (Sicherheit).
+
+In der GUI gibt es dafür den **„Update"-Button**: er startet dasselbe Skript,
+zeigt das Ergebnis in der Statuszeile und startet die App nach einem
+erfolgreichen Update automatisch neu.
+
 ## Bedienung
 
 ### Im App-Fenster

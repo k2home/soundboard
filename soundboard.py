@@ -163,7 +163,7 @@ def cli() -> None:
 
     # gui
     try:
-        from PySide6.QtCore import Qt
+        from PySide6.QtCore import Qt, QTimer
         from PySide6.QtGui import QKeySequence, QShortcut
         from PySide6.QtWidgets import (
             QApplication, QMainWindow, QWidget, QVBoxLayout, QComboBox,
@@ -213,6 +213,29 @@ def cli() -> None:
         status.setText(f"'{name}' wird abgespielt" if ok
                        else f"'{name}' konnte nicht abgespielt werden")
 
+    def run_update() -> None:
+        """Holt die neuste Version aus GitHub-Main (update.sh) und startet die App neu."""
+        script = BASE_DIR / "update.sh"
+        if not script.exists():
+            status.setText("update.sh nicht gefunden – kein Git-Update möglich")
+            return
+        try:
+            proc = subprocess.run(["bash", str(script)],
+                                  capture_output=True, text=True, timeout=180)
+            out = (proc.stdout or "") + (proc.stderr or "")
+            lines = [l for l in out.strip().splitlines() if l.strip()]
+            status.setText(lines[-1] if lines else "Update beendet (keine Ausgabe)")
+            if "NEUSTART" in out:
+                # Neue Version ist da: App neu starten, damit sie greift
+                QTimer.singleShot(300, lambda: (
+                    subprocess.Popen([sys.executable, str(BASE_DIR / "soundboard.py")]),
+                    app.quit(),
+                ))
+        except subprocess.TimeoutExpired:
+            status.setText("Update-Timeout: git pull dauert zu lange")
+        except OSError as e:
+            status.setText(f"Update fehlgeschlagen: {e}")
+
     sounds = [f.stem for f in list_sound_files()]
     for name in sounds:
         btn = QPushButton(name)
@@ -223,6 +246,11 @@ def cli() -> None:
     layout.addWidget(QLabel("Ziel-Device"))
     layout.addWidget(combo)
     layout.addWidget(status)
+
+    update_btn = QPushButton("Update")
+    update_btn.setToolTip("Neuste Version aus GitHub-Main laden (und neu starten)")
+    update_btn.clicked.connect(run_update)
+    layout.addWidget(update_btn)
 
     # Config-Device als Vorauswahl
     cfg_device = cfg.get("device")
