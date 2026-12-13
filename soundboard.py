@@ -22,6 +22,88 @@ BASE_DIR = Path(__file__).resolve().parent
 SOUNDS_DIR = BASE_DIR / "sounds"
 CONFIG_FILE = BASE_DIR / "config.toml"
 
+# PySide6 wird nur für den GUI-Modus gebraucht (play/list/devices laufen
+# ohne es weiter).
+try:
+    from PySide6.QtCore import Qt, QTimer, Signal
+    from PySide6.QtGui import QKeySequence, QShortcut
+    from PySide6.QtWidgets import (
+        QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+        QComboBox, QPushButton, QLabel,
+    )
+    HAVE_QT = True
+except ImportError:
+    HAVE_QT = False
+
+
+# ------------------------------------------------------------- hotkey button --
+
+if HAVE_QT:
+    class HotkeyButton(QPushButton):
+        """Klick-Button zum Belegen eines Hotkeys: Klick -> Taste(n) drücken.
+
+        Esc (oder ein erneuter Klick) bricht ab. Reine Modifikator-Tasten
+        (Strg/Alt/Shift/Caps) werden ignoriert, der Capture läuft weiter.
+        """
+
+        captured = Signal(str)  # belegte Taste als String, z. B. "Ctrl+Shift+B"
+
+        _MODS = ((Qt.ControlModifier, "Ctrl+"), (Qt.AltModifier, "Alt+"),
+                 (Qt.ShiftModifier, "Shift+"), (Qt.MetaModifier, "Meta+"))
+        _IGNORED = frozenset(int(k) for k in (
+            Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta,
+            Qt.Key_CapsLock,
+        ))
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self._seq: str | None = None
+            self._capturing = False
+            self.setFocusPolicy(Qt.ClickFocus)
+            self.clicked.connect(self._click)
+
+        def set_sequence(self, seq: str | None) -> None:
+            """Aktuelle Belegung anzeigen (oder Platzhalter, wenn keine)."""
+            self._seq = seq
+            self.setText(self._seq or "Taste zuweisen")
+            self.setToolTip("Klick zum Belegen, dann Taste(n) drücken (Esc = abbrechen)")
+
+        def _click(self) -> None:
+            if self._capturing:
+                self._cancel()
+            else:
+                self._capturing = True
+                self.setText("Taste drücken …")
+                self.setFocus()
+
+        def keyPressEvent(self, event) -> None:
+            if not self._capturing:
+                super().keyPressEvent(event)
+                return
+            if event.key() == int(Qt.Key_Escape):
+                self._cancel()
+            elif event.key() not in self._IGNORED:
+                self._finish(self._sequence_string(event))
+            # reine Modifikator-Taste: bleibt im Capture-Modus
+
+        def _sequence_string(self, event) -> str:
+            """Tastenkombination des Events als Qt-Sequence-String."""
+            mods = event.modifiers()
+            prefix = "".join(text for mod, text in self._MODS if mods & mod)
+            # Hinweis: Qt parst "A" und "a" beide als reine Key_A (ohne Shift),
+            # eine Umkonvertierung ist also nicht nötig.
+            return prefix + QKeySequence(int(event.key())).toString()
+
+        def _finish(self, seq: str) -> None:
+            self._capturing = False
+            self._seq = seq
+            self.setText(seq)
+            self.captured.emit(seq)
+
+        def _cancel(self) -> None:
+            self._capturing = False
+            self.setText(self._seq or "Taste zuweisen")
+
 
 # ---------------------------------------------------------------- config ----
 
@@ -39,26 +121,37 @@ def load_config() -> dict:
     return cfg
 
 
-def save_device(device: str) -> None:
-    """Schreibt das gewählte Ziel-Device zurück in config.toml."""
-    cfg = {}
-    if CONFIG_FILE.exists():
-        try:
-            with CONFIG_FILE.open("rb") as f:
-                cfg = tomllib.load(f)
-        except (tomllib.TOMLDecodeError, OSError):
-            cfg = {}
-    cfg["device"] = device
-    lines = [f'device = "{device}"', ""]
-    if cfg.get("hotkeys"):
+def write_config(device: str | None, hotkeys: dict) -> None:
+    """Schreibt Device + Hotkeys zurück in config.toml."""
+    lines = []
+    if device:
+        lines.append(f'device = "{device}"')
+        lines.append("")
+    if hotkeys:
         lines.append("[hotkeys]")
-        for seq, name in cfg["hotkeys"].items():
+        for seq, name in hotkeys.items():
             lines.append(f'"{seq}" = "{name}"')
     try:
         CONFIG_FILE.write_text("\n".join(lines) + "\n")
     except OSError as e:
         print(f"Warnung: config.toml konnte nicht gespeichert werden ({e}).",
               file=sys.stderr)
+
+
+def save_device(device: str) -> None:
+    """Schreibt das gewählte Ziel-Device zurück in config.toml."""
+    cfg = load_config()
+    write_config(cfg.get("device"), cfg.get("hotkeys") or {})
+
+
+def save_hotkey(sound: str, seq: str) -> None:
+    """Belegt eine Taste für einen Sound (alte Belegung desselben Sounds
+    wird ersetzt)."""
+    cfg = load_config()
+    hotkeys = dict(cfg.get("hotkeys") or {})
+    hotkeys = {k: v for k, v in hotkeys.items() if v != sound}
+    hotkeys[seq] = sound
+    write_config(cfg.get("device"), hotkeys)
 
 
 # ---------------------------------------------------------------- audio ----
@@ -162,14 +255,7 @@ def cli() -> None:
         return
 
     # gui
-    try:
-        from PySide6.QtCore import Qt, QTimer
-        from PySide6.QtGui import QKeySequence, QShortcut
-        from PySide6.QtWidgets import (
-            QApplication, QMainWindow, QWidget, QVBoxLayout, QComboBox,
-            QPushButton, QLabel,
-        )
-    except ImportError:
+    if not HAVE_QT:
         print("PySide6 fehlt. Bitte install.sh ausführen (oder: pip install PySide6).")
         sys.exit(1)
 
@@ -193,7 +279,14 @@ def cli() -> None:
     layout.setContentsMargins(12, 12, 12, 12)
     layout.setSpacing(8)
 
-    layout.addWidget(QLabel("Sounds"))
+    # Kopfzeile: Titel links, „Neu laden"-Symbol rechts
+    header = QHBoxLayout()
+    header.addWidget(QLabel("Sounds"))
+    header.addStretch(1)
+    reload_btn = QPushButton("⟳")
+    reload_btn.setToolTip("Sound-Dateien aus sounds/ neu laden")
+    reload_btn.setFixedWidth(34)
+    layout.addLayout(header)
 
     # Device-Auswahl (pactl-Sinks); wird von den Klick-Handlern genutzt
     combo = QComboBox()
@@ -236,11 +329,59 @@ def cli() -> None:
         except OSError as e:
             status.setText(f"Update fehlgeschlagen: {e}")
 
+    # Sound-Zeilen: [Sound-Button] [Hotkey-Button] – beim „Neu laden" neu aufgebaut
+    sound_box = QWidget()
+    sound_layout = QVBoxLayout(sound_box)
+    sound_layout.setSpacing(6)
+    layout.addWidget(sound_box)
+
+    shortcuts: dict[str, QShortcut] = {}  # Sound -> registrierter QShortcut
+
+    def clear_layout(lo) -> None:
+        while lo.count():
+            item = lo.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
+            elif item.layout() is not None:
+                clear_layout(item.layout())
+
+    def assign_hotkey(sound: str, seq: str) -> None:
+        """Neu belegte Taste: in config speichern + Shortcut live aktualisieren."""
+        save_hotkey(sound, seq)
+        old = shortcuts.pop(sound, None)
+        if old is not None:
+            old.deleteLater()
+        # Kollision: dieselbe Taste wurde von einem anderen Sound übernommen
+        for s2, sc2 in list(shortcuts.items()):
+            if sc2.key() == QKeySequence(seq):
+                shortcuts.pop(s2, None)
+                sc2.deleteLater()
+        sc = QShortcut(QKeySequence(seq), win)
+        sc.activated.connect(lambda n=sound: play_gui(n))
+        shortcuts[sound] = sc
+
+    def rebuild_sounds() -> None:
+        """sounds/ neu einlesen und alle Sound-Zeilen (Button + Hotkey) aufbauen."""
+        clear_layout(sound_layout)
+        hk_cfg = load_config().get("hotkeys") or {}
+        for name in [f.stem for f in list_sound_files()]:
+            row = QHBoxLayout()
+            btn = QPushButton(name)
+            btn.clicked.connect(lambda _, n=name: play_gui(n))
+            row.addWidget(btn, 1)
+            hk_btn = HotkeyButton()
+            hk_btn.set_sequence(next((k for k, v in hk_cfg.items() if v == name), None))
+            hk_btn.captured.connect(lambda seq, s=name: assign_hotkey(s, seq))
+            row.addWidget(hk_btn)
+            widget = QWidget()
+            widget.setLayout(row)
+            sound_layout.addWidget(widget)
+
+    reload_btn.clicked.connect(rebuild_sounds)
+    rebuild_sounds()
     sounds = [f.stem for f in list_sound_files()]
-    for name in sounds:
-        btn = QPushButton(name)
-        btn.clicked.connect(lambda _, n=name: play_gui(n))
-        layout.addWidget(btn)
 
     layout.addStretch(1)
     layout.addWidget(QLabel("Ziel-Device"))
@@ -283,6 +424,7 @@ def cli() -> None:
         sc = QShortcut(key, win)
         # activated sendet KEINE Argumente -> Callback ohne Pflichtparameter
         sc.activated.connect(lambda n=name: play_gui(n))
+        shortcuts[name] = sc
 
     win.setCentralWidget(central)
     win.resize(280, max(240, 60 + len(sounds) * 44 + 120))

@@ -5,7 +5,10 @@ Minimalistisches Soundboard für Linux (PulseAudio/PipeWire) mit Hotkeys und wä
 ## Features
 
 - Minimalistische dunkel gehaltene Oberfläche (Qt/PySide6)
-- **Hotkeys** im App-Fenster (z. B. `F1` → Airhorn)
+- **Hotkeys** im App-Fenster (z. B. `F1` → Airhorn) – direkt per Button
+  neben jedem Sound belegbar (Klick → Taste drücken)
+- **Neu laden**: `⟳`-Symbol oben rechts liest den `sounds/`-Ordner neu ein
+  (z. B. nach dem Addieren neuer Sound-Dateien)
 - **Globale Hotkeys** über KDE-Shortcuts (Wayland-tauglich, siehe unten)
 - **Ziel-Device wählbar** – Dropdown in der GUI listet alle Audio-Sinks (`pactl`), die Auswahl wird in `config.toml` gespeichert
 - CLI-Modus zum Abspielen ohne GUI
@@ -59,8 +62,14 @@ erfolgreichen Update automatisch neu.
 ## Bedienung
 
 ### Im App-Fenster
-Sounds per Klick abspielen; Hotkeys aus `config.toml` wirken, solange das
-Soundboard-Fenster fokussiert ist. Das Ziel-Device per Dropdown wählen.
+Sounds per Klick abspielen. Neben jedem Sound-Button gibt es den
+**Hotkey-Button**: Klick startet den Belegungs-Modus („Taste drücken …"),
+dann die Wunsch-Taste(n) drücken (z. B. `F5` oder `Ctrl+Shift+B`).
+`Esc` (oder ein erneuter Klick) bricht ab; die Belegung wird in
+`config.toml` gespeichert und sofort aktiv. Das `⟳`-Symbol oben rechts
+lädt neue/ geänderte Sound-Dateien aus `sounds/` neu ein.
+Hotkeys aus `config.toml` wirken, solange das Soundboard-Fenster fokussiert
+ist. Das Ziel-Device per Dropdown wählen.
 
 ### Globale Hotkeys (KDE Plasma / Wayland)
 Under Wayland kann eine App keine Tasten außerhalb ihres Fensters abfangen.
