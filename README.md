@@ -7,7 +7,7 @@ Minimalistisches Soundboard für Linux (PulseAudio/PipeWire) mit Hotkeys und wä
 - Minimalistische dunkel gehaltene Oberfläche (Qt/PySide6)
 - **Kachel-Grid**: Sounds als Kacheln im Raster; die Breite (1–10 Spalten)
   stellt ein **Schieberegler** ein, die Wahl wird in `config.toml` gesichert
-- **Hotkeys** im App-Fenster (z. B. `F1` → Airhorn) – direkt per Button
+- **Hotkeys** im App-Fenster (z. B. `F1` → Vine-Boom) – direkt per Button
   unter jeder Sound-Kachel belegbar (Klick → Taste drücken)
 - **Neu laden**: `⟳`-Symbol oben rechts liest den `sounds/`-Ordner neu ein
   (z. B. nach dem Addieren neuer Sound-Dateien)
@@ -33,8 +33,7 @@ Auf Bazzite ist `python3` normalerweise vorinstalliert. Falls nicht:
 
 - Audiodateien (`.mp3`, `.wav`, `.ogg`, …) in den Ordner `sounds/` legen.
   Der Dateiname (ohne Endung) ist der Sound-Name. Das Repo startet mit
-  Beispielen: `beep`, `airhorn`, `boom`, `baah`, `cricket` (synthetisch)
-  sowie beliebten Meme-Sounds (`vine-boom`, `bruh`, `ohnoohnoohnonono`,
+  beliebten Meme-Sounds (`vine-boom`, `bruh`, `ohnoohnoohnonono`,
   `sad-violin`, `anime-wow`, `emotional-damage`, `amongus`, `oof`,
   `fbi-open-up`, `bonk`).
 - Die Meme-Sounds stammen aus dem Online-Soundboard
@@ -46,8 +45,8 @@ device = "alsa_output.pci-0000_00_01.0.analog-surround-40"
 grid_columns = 4            # Breite des Sound-Grids (per Slider einstellbar)
 
 [hotkeys]
-"F1" = "airhorn"
-"F2" = "boom"
+"F1" = "vine-boom"
+"F2" = "bruh"
 ```
 
 Verfügbare Devices anzeigen: `./soundboard devices`
@@ -95,7 +94,7 @@ Der saubere Weg unter KDE: **Custom Shortcuts** starten die App im CLI-Modus.
 2. Trigger z. B. `Meta+F1` (oder beliebige Kombination)
 3. Command:
    ```
-   /pfad/zu/soundboard/soundboard play airhorn
+   /pfad/zu/soundboard/soundboard play vine-boom
    ```
 4. Speichern – der Sound spielt jetzt systemweit per Hotkey.
 
