@@ -13,6 +13,8 @@ Minimalistisches Soundboard für Linux (PulseAudio/PipeWire) mit Hotkeys und wä
   (z. B. nach dem Addieren neuer Sound-Dateien)
 - **Globale Hotkeys** über KDE-Shortcuts (Wayland-tauglich, siehe unten)
 - **Ziel-Device wählbar** – Dropdown in der GUI listet alle Audio-Sinks (`pactl`), die Auswahl wird in `config.toml` gespeichert
+- **Lautstärke-Regler**: Schieberegler (0–100 %) für das gewählte Device –
+  zeigt die aktuelle Lautstärke an und setzt sie sofort per `pactl`
 - CLI-Modus zum Abspielen ohne GUI
 
 ## Installation (Bazzite)
@@ -75,7 +77,10 @@ dann die Wunsch-Taste(n) drücken (z. B. `F5` oder `Ctrl+Shift+B`).
 `config.toml` gespeichert und sofort aktiv. Das `⟳`-Symbol oben rechts
 lädt neue/ geänderte Sound-Dateien aus `sounds/` neu ein.
 Hotkeys aus `config.toml` wirken, solange das Soundboard-Fenster fokussiert
-ist. Das Ziel-Device per Dropdown wählen.
+ist. Das Ziel-Device per Dropdown wählen; der **Lautstärke-Schieberegler**
+darunter zeigt die aktuelle Lautstärke des Devices an und ändert sie sofort
+(`pactl`). Beim Device-Wechsel zeigt der Regler die Lautstärke des neuen
+Devices an.
 
 ### Globale Hotkeys (KDE Plasma / Wayland)
 Under Wayland kann eine App keine Tasten außerhalb ihres Fensters abfangen.

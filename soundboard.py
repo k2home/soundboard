@@ -232,6 +232,31 @@ def play(name: str, device: str | None = None) -> bool:
     return True
 
 
+def get_sink_volume(sink: str) -> int | None:
+    """Aktuelle Lautstärke eines Sinks in Prozent (None bei Fehler)."""
+    try:
+        out = subprocess.run(
+            ["pactl", "get-sink-volume", sink],
+            capture_output=True, text=True, timeout=5,
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"/\s*(\d+)\s*%", out)
+    return int(m.group(1)) if m else None
+
+
+def set_sink_volume(sink: str, percent: int) -> bool:
+    """Setzt die Lautstärke eines Sinks in Prozent (pactl set-sink-volume)."""
+    try:
+        proc = subprocess.run(
+            ["pactl", "set-sink-volume", sink, f"{percent}%"],
+            capture_output=True, timeout=5,
+        )
+        return proc.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 # ------------------------------------------------------------------- CLI ----
 
 def cli() -> None:
@@ -423,6 +448,40 @@ def cli() -> None:
     layout.addStretch(1)
     layout.addWidget(QLabel("Ziel-Device"))
     layout.addWidget(combo)
+
+    # Lautstärke des gewählten Devices als Schieberegler (0–100 %)
+    vol_row = QHBoxLayout()
+    vol_label = QLabel("Lautstärke")
+    vol_slider = QSlider(Qt.Horizontal)
+    vol_slider.setRange(0, 100)
+    vol_slider.setToolTip("Lautstärke des gewählten Ziel-Devices (pactl)")
+    vol_value = QLabel("")
+    vol_value.setFixedWidth(38)
+    vol_value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+    vol_row.addWidget(vol_label)
+    vol_row.addWidget(vol_slider, 1)
+    vol_row.addWidget(vol_value)
+    layout.addLayout(vol_row)
+
+    def sync_volume() -> None:
+        """Regler + Zahler auf die aktuelle Lautstärke des Devices setzen."""
+        dev = current_device()
+        vol = get_sink_volume(dev) if dev else None
+        vol_slider.blockSignals(True)
+        vol_slider.setValue(vol if vol is not None else 100)
+        vol_slider.blockSignals(False)
+        vol_value.setText(f"{vol_slider.value()} %")
+
+    def on_volume_changed(value: int) -> None:
+        vol_value.setText(f"{value} %")
+        dev = current_device()
+        if dev and not set_sink_volume(dev, value):
+            status.setText("Lautstärke konnte nicht geändert werden (pactl)")
+
+    vol_slider.valueChanged.connect(on_volume_changed)
+    combo.currentIndexChanged.connect(lambda idx: sync_volume())
+    sync_volume()
+
     layout.addWidget(status)
 
     update_btn = QPushButton("Update")
