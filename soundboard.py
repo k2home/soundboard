@@ -29,7 +29,7 @@ try:
     from PySide6.QtGui import QKeySequence, QShortcut
     from PySide6.QtWidgets import (
         QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-        QComboBox, QPushButton, QLabel,
+        QGridLayout, QComboBox, QPushButton, QLabel, QSlider,
     )
     HAVE_QT = True
 except ImportError:
@@ -109,7 +109,7 @@ if HAVE_QT:
 
 def load_config() -> dict:
     """Liest config.toml; liefert Defaults bei fehlender/kaputter Datei."""
-    cfg = {"device": None, "hotkeys": {}}
+    cfg = {"device": None, "hotkeys": {}, "grid_columns": None}
     if CONFIG_FILE.exists():
         try:
             with CONFIG_FILE.open("rb") as f:
@@ -121,11 +121,15 @@ def load_config() -> dict:
     return cfg
 
 
-def write_config(device: str | None, hotkeys: dict) -> None:
-    """Schreibt Device + Hotkeys zurück in config.toml."""
+def write_config(device: str | None = None, hotkeys: dict | None = None,
+                 grid_columns: int | None = None) -> None:
+    """Schreibt Device + Grid-Spalten + Hotkeys zurück in config.toml."""
     lines = []
     if device:
         lines.append(f'device = "{device}"')
+    if grid_columns:
+        lines.append(f"grid_columns = {grid_columns}")
+    if device or grid_columns:
         lines.append("")
     if hotkeys:
         lines.append("[hotkeys]")
@@ -141,7 +145,7 @@ def write_config(device: str | None, hotkeys: dict) -> None:
 def save_device(device: str) -> None:
     """Schreibt das gewählte Ziel-Device zurück in config.toml."""
     cfg = load_config()
-    write_config(cfg.get("device"), cfg.get("hotkeys") or {})
+    write_config(cfg.get("device"), cfg.get("hotkeys") or {}, cfg.get("grid_columns"))
 
 
 def save_hotkey(sound: str, seq: str) -> None:
@@ -151,7 +155,13 @@ def save_hotkey(sound: str, seq: str) -> None:
     hotkeys = dict(cfg.get("hotkeys") or {})
     hotkeys = {k: v for k, v in hotkeys.items() if v != sound}
     hotkeys[seq] = sound
-    write_config(cfg.get("device"), hotkeys)
+    write_config(cfg.get("device"), hotkeys, cfg.get("grid_columns"))
+
+
+def save_grid_columns(columns: int) -> None:
+    """Speichert die Grid-Breite (Spaltenzahl) in config.toml."""
+    cfg = load_config()
+    write_config(cfg.get("device"), cfg.get("hotkeys") or {}, columns)
 
 
 # ---------------------------------------------------------------- audio ----
@@ -267,6 +277,10 @@ def cli() -> None:
                       border-radius: 6px; padding: 8px 16px; font-size: 15px; }
         QPushButton:hover { background: #3a4047; }
         QPushButton:pressed { background: #1f6feb; }
+        QSlider::groove:horizontal { background: #2b2e31; border-radius: 3px; height: 8px; }
+        QSlider::handle:horizontal { background: #4a5058; border-radius: 6px;
+                                     width: 12px; margin: -2px 0; }
+        QSlider::sub-page:horizontal { background: #1f6feb; border-radius: 3px; }
         QComboBox { background: #2b2e31; border: 1px solid #3a3f44;
                     border-radius: 6px; padding: 6px; }
         QLabel { color: #9a9da0; }
@@ -329,10 +343,26 @@ def cli() -> None:
         except OSError as e:
             status.setText(f"Update fehlgeschlagen: {e}")
 
-    # Sound-Zeilen: [Sound-Button] [Hotkey-Button] – beim „Neu laden" neu aufgebaut
+    # Gridbreite per Schieberegler (1–10 Spalten), in config.toml gesichert
+    width_row = QHBoxLayout()
+    width_label = QLabel("Spalten")
+    slider = QSlider(Qt.Horizontal)
+    slider.setRange(1, 10)
+    cols_cfg = cfg.get("grid_columns")
+    slider.setValue(cols_cfg if isinstance(cols_cfg, int) and 1 <= cols_cfg <= 10 else 4)
+    slider.setToolTip("Anzahl der Spalten im Sound-Grid")
+    slider_value = QLabel(str(slider.value()))
+    slider_value.setFixedWidth(24)
+    slider_value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+    width_row.addWidget(width_label)
+    width_row.addWidget(slider, 1)
+    width_row.addWidget(slider_value)
+    layout.addLayout(width_row)
+
+    # Sound-Kacheln im Grid: pro Zelle [Sound-Button + Hotkey-Button]
     sound_box = QWidget()
-    sound_layout = QVBoxLayout(sound_box)
-    sound_layout.setSpacing(6)
+    grid = QGridLayout(sound_box)
+    grid.setSpacing(6)
     layout.addWidget(sound_box)
 
     shortcuts: dict[str, QShortcut] = {}  # Sound -> registrierter QShortcut
@@ -362,25 +392,32 @@ def cli() -> None:
         sc.activated.connect(lambda n=sound: play_gui(n))
         shortcuts[sound] = sc
 
-    def rebuild_sounds() -> None:
-        """sounds/ neu einlesen und alle Sound-Zeilen (Button + Hotkey) aufbauen."""
-        clear_layout(sound_layout)
+    def rebuild_sounds(columns: int) -> None:
+        """sounds/ neu einlesen und das Grid mit <columns> Spalten aufbauen."""
+        clear_layout(grid)
         hk_cfg = load_config().get("hotkeys") or {}
-        for name in [f.stem for f in list_sound_files()]:
-            row = QHBoxLayout()
+        for i, path in enumerate(list_sound_files()):
+            name = path.stem
+            cell = QWidget()
+            cell_layout = QVBoxLayout(cell)
+            cell_layout.setSpacing(4)
             btn = QPushButton(name)
             btn.clicked.connect(lambda _, n=name: play_gui(n))
-            row.addWidget(btn, 1)
+            cell_layout.addWidget(btn, 1)
             hk_btn = HotkeyButton()
             hk_btn.set_sequence(next((k for k, v in hk_cfg.items() if v == name), None))
             hk_btn.captured.connect(lambda seq, s=name: assign_hotkey(s, seq))
-            row.addWidget(hk_btn)
-            widget = QWidget()
-            widget.setLayout(row)
-            sound_layout.addWidget(widget)
+            cell_layout.addWidget(hk_btn)
+            grid.addWidget(cell, *divmod(i, columns))
 
-    reload_btn.clicked.connect(rebuild_sounds)
-    rebuild_sounds()
+    def on_grid_width(value: int) -> None:
+        slider_value.setText(str(value))
+        rebuild_sounds(value)
+        save_grid_columns(value)
+
+    slider.valueChanged.connect(on_grid_width)
+    reload_btn.clicked.connect(lambda: rebuild_sounds(slider.value()))
+    rebuild_sounds(slider.value())
     sounds = [f.stem for f in list_sound_files()]
 
     layout.addStretch(1)
@@ -427,7 +464,8 @@ def cli() -> None:
         shortcuts[name] = sc
 
     win.setCentralWidget(central)
-    win.resize(280, max(240, 60 + len(sounds) * 44 + 120))
+    rows = -(-len(sounds) // slider.value())
+    win.resize(460, max(320, 90 + rows * 110 + 120))
     win.show()
     sys.exit(app.exec())
 

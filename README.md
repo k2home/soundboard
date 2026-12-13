@@ -5,8 +5,10 @@ Minimalistisches Soundboard für Linux (PulseAudio/PipeWire) mit Hotkeys und wä
 ## Features
 
 - Minimalistische dunkel gehaltene Oberfläche (Qt/PySide6)
+- **Kachel-Grid**: Sounds als Kacheln im Raster; die Breite (1–10 Spalten)
+  stellt ein **Schieberegler** ein, die Wahl wird in `config.toml` gesichert
 - **Hotkeys** im App-Fenster (z. B. `F1` → Airhorn) – direkt per Button
-  neben jedem Sound belegbar (Klick → Taste drücken)
+  unter jeder Sound-Kachel belegbar (Klick → Taste drücken)
 - **Neu laden**: `⟳`-Symbol oben rechts liest den `sounds/`-Ordner neu ein
   (z. B. nach dem Addieren neuer Sound-Dateien)
 - **Globale Hotkeys** über KDE-Shortcuts (Wayland-tauglich, siehe unten)
@@ -28,11 +30,13 @@ Auf Bazzite ist `python3` normalerweise vorinstalliert. Falls nicht:
 ## Sounds & Konfiguration
 
 - Audiodateien (`.mp3`, `.wav`, `.ogg`, …) in den Ordner `sounds/` legen.
-  Der Dateiname (ohne Endung) ist der Sound-Name.
-- Hotkeys und Ziel-Device in `config.toml`:
+  Der Dateiname (ohne Endung) ist der Sound-Name. Das Repo startet mit
+  ein paar Beispielen (`beep`, `airhorn`, `boom`, `baah`, `cricket`).
+- Hotkeys, Ziel-Device und Grid-Breite in `config.toml`:
 
 ```toml
 device = "alsa_output.pci-0000_00_01.0.analog-surround-40"
+grid_columns = 4            # Breite des Sound-Grids (per Slider einstellbar)
 
 [hotkeys]
 "F1" = "airhorn"
@@ -62,7 +66,9 @@ erfolgreichen Update automatisch neu.
 ## Bedienung
 
 ### Im App-Fenster
-Sounds per Klick abspielen. Neben jedem Sound-Button gibt es den
+Sounds erscheinen als **Kacheln im Grid** und spielen per Klick. Der
+**„Spalten"-Schieberegler** (1–10) stellt die Grid-Breite ein; die Wahl
+wird in `config.toml` gesichert. Unter jeder Kachel gibt es den
 **Hotkey-Button**: Klick startet den Belegungs-Modus („Taste drücken …"),
 dann die Wunsch-Taste(n) drücken (z. B. `F5` oder `Ctrl+Shift+B`).
 `Esc` (oder ein erneuter Klick) bricht ab; die Belegung wird in
