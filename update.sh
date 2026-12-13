@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # update.sh – holt die neuste Version aus dem GitHub-Main (k2home/soundboard)
 # und aktualisiert die Abhängigkeiten, falls requirements.txt sich geändert hat.
+#
+# Alle lokalen Änderungen werden automatisch überschrieben – AUSSER:
+#   - Ordner sounds/   (eigene Sound-Dateien bleiben erhalten)
+#   - config.toml      (eigene Hotkeys/Device-Wahl bleiben erhalten)
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -11,12 +15,13 @@ if [ ! -d .git ]; then
     exit 1
 fi
 
-# Lokale Änderungen würden den Pull blockieren -> zuerst aufräumen
-if ! git diff --quiet || ! git diff --cached --quiet; then
-    echo "Lokale Änderungen vorhanden. Bitte zuerst committen oder 'git stash' ausführen"
-    exit 1
-fi
+# 1) Lokale Änderungen außerhalb von sounds/ und config.toml verwerfen
+git reset --quiet    # ggf. gestagte Änderungen auflösen (Index -> HEAD)
+git restore --worktree -- . ":(exclude)sounds" ":(exclude)config.toml"
+# Untracked Dateien außerhalb von sounds/ entfernen (.venv & Co. via .gitignore bleiben)
+git clean -fdq -- . ":(exclude)sounds" ":(exclude)config.toml" || true
 
+# 2) Neuste Version aus main holen
 BEFORE="$(git rev-parse HEAD)"
 if ! git pull --ff-only origin main; then
     echo "git pull fehlgeschlagen (Konflikt oder Nicht-Fast-Forward)."

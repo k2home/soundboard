@@ -47,10 +47,10 @@ Neuste Version aus dem GitHub-Main holen:
 ./update.sh
 ```
 
-Das Skript macht `git pull --ff-only origin main`, aktualisiert die
-Abhängigkeiten aus `requirements.txt` (falls vorhanden) und meldet, ob ein
-Neustart nötig ist. Lokale, uncommittete Änderungen blockieren den Pull
-absichtlich (Sicherheit).
+Das Skript verwirft **alle lokalen Änderungen automatisch** – ausgenommen
+`sounds/` (eigene Sound-Dateien) und `config.toml` (Hotkeys/Device-Wahl) –
+und macht dann `git pull --ff-only origin main`. Die Abhängigkeiten aus
+`requirements.txt` werden nachgezogen, falls sie sich geändert haben.
 
 In der GUI gibt es dafür den **„Update"-Button**: er startet dasselbe Skript,
 zeigt das Ergebnis in der Statuszeile und startet die App nach einem
