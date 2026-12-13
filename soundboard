@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Startskript für das Soundboard – nutzt das venv aus install.sh.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+
+if [ ! -x "$DIR/.venv/bin/python" ]; then
+    echo "Noch nicht installiert – bitte zuerst ./install.sh ausführen."
+    exit 1
+fi
+
+exec "$DIR/.venv/bin/python" "$DIR/soundboard.py" "$@"

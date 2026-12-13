@@ -1,0 +1,7 @@
+# device = "auto_null"  # wird von der GUI gesetzt; Kandidaten mit: ./soundboard devices
+
+[hotkeys]
+"F1" = "airhorn"
+"F2" = "boom"
+"F3" = "baah"
+"F4" = "cricket"
