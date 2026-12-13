@@ -93,7 +93,7 @@ def write_config(device: str | None = None, hotkeys: dict | None = None,
 def save_device(device: str) -> None:
     """Schreibt das gewählte Ziel-Device zurück in config.toml."""
     cfg = load_config()
-    write_config(cfg.get("device"), cfg.get("hotkeys") or {}, cfg.get("grid_columns"))
+    write_config(device, cfg.get("hotkeys") or {}, cfg.get("grid_columns"))
 
 
 def save_grid_columns(columns: int) -> None:
