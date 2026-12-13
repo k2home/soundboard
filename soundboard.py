@@ -36,73 +36,19 @@ except ImportError:
     HAVE_QT = False
 
 
-# ------------------------------------------------------------- hotkey button --
+# ------------------------------------------------------------- sound button --
 
 if HAVE_QT:
-    class HotkeyButton(QPushButton):
-        """Klick-Button zum Belegen eines Hotkeys: Klick -> Taste(n) drücken.
+    class SoundButton(QPushButton):
+        """Sound-Kachel: Linksklick spielt den Sound, Rechtsklick kopiert
+        den Terminal-Command (z. B. für KDE-Shortcuts) in die Zwischenablage."""
 
-        Esc (oder ein erneuter Klick) bricht ab. Reine Modifikator-Tasten
-        (Strg/Alt/Shift/Caps) werden ignoriert, der Capture läuft weiter.
-        """
+        rightClicked = Signal()
 
-        captured = Signal(str)  # belegte Taste als String, z. B. "Ctrl+Shift+B"
-
-        _MODS = ((Qt.ControlModifier, "Ctrl+"), (Qt.AltModifier, "Alt+"),
-                 (Qt.ShiftModifier, "Shift+"), (Qt.MetaModifier, "Meta+"))
-        _IGNORED = frozenset(int(k) for k in (
-            Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta,
-            Qt.Key_CapsLock,
-        ))
-
-        def __init__(self, parent=None):
-            super().__init__(parent)
-            self._seq: str | None = None
-            self._capturing = False
-            self.setFocusPolicy(Qt.ClickFocus)
-            self.clicked.connect(self._click)
-
-        def set_sequence(self, seq: str | None) -> None:
-            """Aktuelle Belegung anzeigen (oder Platzhalter, wenn keine)."""
-            self._seq = seq
-            self.setText(self._seq or "Taste zuweisen")
-            self.setToolTip("Klick zum Belegen, dann Taste(n) drücken (Esc = abbrechen)")
-
-        def _click(self) -> None:
-            if self._capturing:
-                self._cancel()
-            else:
-                self._capturing = True
-                self.setText("Taste drücken …")
-                self.setFocus()
-
-        def keyPressEvent(self, event) -> None:
-            if not self._capturing:
-                super().keyPressEvent(event)
-                return
-            if event.key() == int(Qt.Key_Escape):
-                self._cancel()
-            elif event.key() not in self._IGNORED:
-                self._finish(self._sequence_string(event))
-            # reine Modifikator-Taste: bleibt im Capture-Modus
-
-        def _sequence_string(self, event) -> str:
-            """Tastenkombination des Events als Qt-Sequence-String."""
-            mods = event.modifiers()
-            prefix = "".join(text for mod, text in self._MODS if mods & mod)
-            # Hinweis: Qt parst "A" und "a" beide als reine Key_A (ohne Shift),
-            # eine Umkonvertierung ist also nicht nötig.
-            return prefix + QKeySequence(int(event.key())).toString()
-
-        def _finish(self, seq: str) -> None:
-            self._capturing = False
-            self._seq = seq
-            self.setText(seq)
-            self.captured.emit(seq)
-
-        def _cancel(self) -> None:
-            self._capturing = False
-            self.setText(self._seq or "Taste zuweisen")
+        def mousePressEvent(self, event) -> None:
+            if event.button() == Qt.RightButton:
+                self.rightClicked.emit()
+            super().mousePressEvent(event)
 
 
 # ---------------------------------------------------------------- config ----
@@ -146,16 +92,6 @@ def save_device(device: str) -> None:
     """Schreibt das gewählte Ziel-Device zurück in config.toml."""
     cfg = load_config()
     write_config(cfg.get("device"), cfg.get("hotkeys") or {}, cfg.get("grid_columns"))
-
-
-def save_hotkey(sound: str, seq: str) -> None:
-    """Belegt eine Taste für einen Sound (alte Belegung desselben Sounds
-    wird ersetzt)."""
-    cfg = load_config()
-    hotkeys = dict(cfg.get("hotkeys") or {})
-    hotkeys = {k: v for k, v in hotkeys.items() if v != sound}
-    hotkeys[seq] = sound
-    write_config(cfg.get("device"), hotkeys, cfg.get("grid_columns"))
 
 
 def save_grid_columns(columns: int) -> None:
@@ -208,6 +144,10 @@ def find_sound(name: str) -> Path | None:
     return None
 
 
+# Laufende Wiedergaben (paplay-Prozesse); der „Stop"-Button beendet sie alle.
+_active_players: list[subprocess.Popen] = []
+
+
 def play(name: str, device: str | None = None) -> bool:
     """Startet die Wiedergabe eines Sounds über das (optional) gewählte Device.
 
@@ -224,12 +164,29 @@ def play(name: str, device: str | None = None) -> bool:
         cmd += ["--device", device]
     cmd.append(str(path))
     try:
-        subprocess.Popen(cmd)
+        proc = subprocess.Popen(cmd)
     except FileNotFoundError:
         print("paplay nicht installiert (Paket 'pulseaudio-utils' bzw. 'alsa-utils').",
               file=sys.stderr)
         return False
+    # bereits beendete Players verwerfen, damit die Liste nicht wächst
+    _active_players[:] = [p for p in _active_players if p.poll() is None]
+    _active_players.append(proc)
     return True
+
+
+def stop_all() -> int:
+    """Beendet alle laufenden Sound-Wiedergaben (paplay); liefert die Anzahl."""
+    stopped = 0
+    for proc in _active_players:
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+                stopped += 1
+            except OSError:
+                pass
+    _active_players.clear()
+    return stopped
 
 
 def get_sink_volume(sink: str) -> int | None:
@@ -318,10 +275,13 @@ def cli() -> None:
     layout.setContentsMargins(12, 12, 12, 12)
     layout.setSpacing(8)
 
-    # Kopfzeile: Titel links, „Neu laden"-Symbol rechts
+    # Kopfzeile: Titel links, „Stop" und „Neu laden" rechts
     header = QHBoxLayout()
     header.addWidget(QLabel("Sounds"))
     header.addStretch(1)
+    stop_btn = QPushButton("Stop")
+    stop_btn.setToolTip("Alle laufenden Wiedergaben sofort beenden")
+    header.addWidget(stop_btn)
     reload_btn = QPushButton("Neu laden")
     reload_btn.setToolTip("Sound-Dateien aus sounds/ neu laden")
     header.addWidget(reload_btn)
@@ -341,12 +301,27 @@ def cli() -> None:
         return combo.currentData() if combo.count() else None
 
     status = QLabel("")
+    # Keine Mindestbreiten-Erzwingung: auch lange Statusmeldungen (z. B. vom
+    # Update) lassen das Fenster dann jederzeit schrumpfen.
+    status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
 
     def play_gui(name: str) -> None:
         """Klick-/Hotkey-Handler: non-blocking abspielen, Feedback in Statuszeile."""
         ok = play(name, current_device())
         status.setText(f"'{name}' wird abgespielt" if ok
                        else f"'{name}' konnte nicht abgespielt werden")
+
+    def stop_gui() -> None:
+        """Stop-Button: alle laufenden Wiedergaben beenden."""
+        n = stop_all()
+        status.setText(f"{n} Sound(s) gestoppt" if n else "Es lief gerade kein Sound")
+
+    def copy_command(name: str) -> None:
+        """Rechtsklick auf eine Kachel: Terminal-Command in die Zwischenablage."""
+        cmd = f"{BASE_DIR / 'soundboard'} play {name}"
+        QApplication.clipboard().setText(cmd)
+        # Kurz halten: lange Statuszeilen dürfen die Fensterbreite nicht erzwingen
+        status.setText(f"Terminal-Command für '{name}' kopiert")
 
     def run_update() -> None:
         """Holt die neuste Version aus GitHub-Main (update.sh) und startet die App neu."""
@@ -387,7 +362,7 @@ def cli() -> None:
     width_row.addWidget(slider_value)
     layout.addLayout(width_row)
 
-    # Sound-Kacheln im Grid: pro Zelle [Sound-Button + Hotkey-Button]
+    # Sound-Kacheln im Grid
     sound_box = QWidget()
     grid = QGridLayout(sound_box)
     grid.setSpacing(6)
@@ -405,41 +380,22 @@ def cli() -> None:
             elif item.layout() is not None:
                 clear_layout(item.layout())
 
-    def assign_hotkey(sound: str, seq: str) -> None:
-        """Neu belegte Taste: in config speichern + Shortcut live aktualisieren."""
-        save_hotkey(sound, seq)
-        old = shortcuts.pop(sound, None)
-        if old is not None:
-            old.deleteLater()
-        # Kollision: dieselbe Taste wurde von einem anderen Sound übernommen
-        for s2, sc2 in list(shortcuts.items()):
-            if sc2.key() == QKeySequence(seq):
-                shortcuts.pop(s2, None)
-                sc2.deleteLater()
-        sc = QShortcut(QKeySequence(seq), win)
-        sc.activated.connect(lambda n=sound: play_gui(n))
-        shortcuts[sound] = sc
-
     def rebuild_sounds(columns: int) -> None:
         """sounds/ neu einlesen und das Grid mit <columns> Spalten aufbauen."""
         clear_layout(grid)
-        hk_cfg = load_config().get("hotkeys") or {}
         for i, path in enumerate(list_sound_files()):
             name = path.stem
             cell = QWidget()
             cell_layout = QVBoxLayout(cell)
             cell_layout.setSpacing(4)
-            btn = QPushButton(name)
+            btn = SoundButton(name)
             # Keine Mindestbreiten-Erzwingung: Zellen dürfen schrumpfen,
             # sonst hält die Soundbreite das Fenster in jeder Größe groß.
             btn.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            btn.setToolTip("Rechtsklick: Terminal-Command in die Zwischenablage kopieren")
             btn.clicked.connect(lambda _, n=name: play_gui(n))
+            btn.rightClicked.connect(lambda n=name: copy_command(n))
             cell_layout.addWidget(btn, 1)
-            hk_btn = HotkeyButton()
-            hk_btn.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-            hk_btn.set_sequence(next((k for k, v in hk_cfg.items() if v == name), None))
-            hk_btn.captured.connect(lambda seq, s=name: assign_hotkey(s, seq))
-            cell_layout.addWidget(hk_btn)
             grid.addWidget(cell, *divmod(i, columns))
 
     def on_grid_width(value: int) -> None:
@@ -449,6 +405,7 @@ def cli() -> None:
 
     slider.valueChanged.connect(on_grid_width)
     reload_btn.clicked.connect(lambda: rebuild_sounds(slider.value()))
+    stop_btn.clicked.connect(stop_gui)
     rebuild_sounds(slider.value())
     sounds = [f.stem for f in list_sound_files()]
 
