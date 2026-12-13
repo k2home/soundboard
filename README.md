@@ -10,7 +10,8 @@ Minimalistisches Soundboard für Linux (PulseAudio/PipeWire) mit Hotkeys und wä
 - **Stop**-Button oben rechts beendet alle laufenden Wiedergaben sofort
 - **Rechtsklick** auf eine Sound-Kachel kopiert den Terminal-Command
   (`…/soundboard play <name>`) in die Zwischenablage – ideal für
-  KDE-Custom-Shortcuts
+  KDE-Custom-Shortcuts (Namen mit Leerzeichen werden automatisch in
+  Anführungszeichen gesetzt – der Command funktioniert weiterhin)
 - **Hotkeys** per `config.toml` belegbar (z. B. `F1` → Vine-Boom); sie
   wirken im fokussierten Fenster
 - **Neu laden**-Button oben rechts liest den `sounds/`-Ordner neu ein

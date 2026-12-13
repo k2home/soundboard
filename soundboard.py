@@ -13,6 +13,7 @@ Sounds: Audiodateien im Unterordner sounds/ (Endung egal, z. B. .mp3/.wav/.ogg).
 
 import argparse
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -318,7 +319,9 @@ def cli() -> None:
 
     def copy_command(name: str) -> None:
         """Rechtsklick auf eine Kachel: Terminal-Command in die Zwischenablage."""
-        cmd = f"{BASE_DIR / 'soundboard'} play {name}"
+        # shlex.quote: Names und Paths mit Leerzeichen bleiben so ein einziges
+        # Argument – der Command funktioniert dann auch in der Shell.
+        cmd = f"{shlex.quote(str(BASE_DIR / 'soundboard'))} play {shlex.quote(name)}"
         QApplication.clipboard().setText(cmd)
         # Kurz halten: lange Statuszeilen dürfen die Fensterbreite nicht erzwingen
         status.setText(f"Terminal-Command für '{name}' kopiert")
