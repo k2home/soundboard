@@ -29,7 +29,7 @@ try:
     from PySide6.QtGui import QKeySequence, QShortcut
     from PySide6.QtWidgets import (
         QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-        QGridLayout, QComboBox, QPushButton, QLabel, QSlider,
+        QGridLayout, QComboBox, QPushButton, QLabel, QSlider, QSizePolicy,
     )
     HAVE_QT = True
 except ImportError:
@@ -322,14 +322,17 @@ def cli() -> None:
     header = QHBoxLayout()
     header.addWidget(QLabel("Sounds"))
     header.addStretch(1)
-    reload_btn = QPushButton("⟳")
+    reload_btn = QPushButton("Neu laden")
     reload_btn.setToolTip("Sound-Dateien aus sounds/ neu laden")
-    reload_btn.setFixedWidth(34)
+    header.addWidget(reload_btn)
     layout.addLayout(header)
 
     # Device-Auswahl (pactl-Sinks); wird von den Klick-Handlern genutzt
     combo = QComboBox()
     combo.setToolTip("Ziel-Ausgabegerät (pactl sink)")
+    # Nicht die Fensterbreite erzwingen: lange Sink-Namen werden verkürzt (…),
+    # statt das Fenster breit zu machen; kein Mindestbreiten-Beitrag.
+    combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
     for name, desc in list_sinks():
         combo.addItem(f"{name}  –  {desc}" if desc else name, name)
 
@@ -427,9 +430,13 @@ def cli() -> None:
             cell_layout = QVBoxLayout(cell)
             cell_layout.setSpacing(4)
             btn = QPushButton(name)
+            # Keine Mindestbreiten-Erzwingung: Zellen dürfen schrumpfen,
+            # sonst hält die Soundbreite das Fenster in jeder Größe groß.
+            btn.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             btn.clicked.connect(lambda _, n=name: play_gui(n))
             cell_layout.addWidget(btn, 1)
             hk_btn = HotkeyButton()
+            hk_btn.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             hk_btn.set_sequence(next((k for k, v in hk_cfg.items() if v == name), None))
             hk_btn.captured.connect(lambda seq, s=name: assign_hotkey(s, seq))
             cell_layout.addWidget(hk_btn)
